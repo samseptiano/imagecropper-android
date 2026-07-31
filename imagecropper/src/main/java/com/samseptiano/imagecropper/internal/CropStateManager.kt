@@ -40,40 +40,46 @@ internal class CropStateManager(
     private val density get() = Resources.getSystem().displayMetrics.density
     private val handleRadiusPx: Float get() = handleRadius.value * density
 
+    /**
+     * Full-resolution bitmap. All rotate/flip operations are applied to this,
+     * and the display bitmap in [CropState] is always derived by scaling it.
+     * This prevents progressive quality loss on every transform.
+     */
+    private var fullBitmap: Bitmap = bitmap
+
     init {
         reset(bitmap)
     }
 
     fun updateCanvasSize(canvasSize: Size) {
-        setState(canvasSize, state.value.bitmap)
+        // Always re-scale from the full-resolution source
+        setState(canvasSize, fullBitmap)
     }
 
     fun crop(): Bitmap {
-
         val state = state.value
-        val bitmap = state.bitmap
         val imageRect = state.imageRect
         val cropRect = state.cropRect
 
-        val scaleX = bitmap.width / imageRect.width
-        val scaleY = bitmap.height / imageRect.height
+        // Map crop rect from display coordinates back to full-resolution coordinates
+        val scaleX = fullBitmap.width / imageRect.width
+        val scaleY = fullBitmap.height / imageRect.height
 
         val cropX = ((cropRect.left - imageRect.left) * scaleX).toInt()
         val cropY = ((cropRect.top - imageRect.top) * scaleY).toInt()
         val cropWidth = (cropRect.width * scaleX).toInt()
         val cropHeight = (cropRect.height * scaleY).toInt()
 
-        val x = cropX.coerceIn(0, bitmap.width)
-        val y = cropY.coerceIn(0, bitmap.height)
-        val width = cropWidth.coerceIn(0, bitmap.width - x)
-        val height = cropHeight.coerceIn(0, bitmap.height - y)
+        val x = cropX.coerceIn(0, fullBitmap.width)
+        val y = cropY.coerceIn(0, fullBitmap.height)
+        val width = cropWidth.coerceIn(0, fullBitmap.width - x)
+        val height = cropHeight.coerceIn(0, fullBitmap.height - y)
 
         return Bitmap.createBitmap(
-            bitmap,
+            fullBitmap,
             x, y,
             width, height
         )
-
     }
 
     fun onDragStart(offset: Offset) {
@@ -125,19 +131,27 @@ internal class CropStateManager(
 
     fun rotateAntiClockwise() = transformBitmap { matrix -> matrix.postRotate(-90f) }
 
-    fun flipHorizontally() = transformBitmap { matrix -> matrix.postScale(-1f, 1f) }
+    fun flipHorizontally() = transformBitmap { matrix ->
+        // Scale then translate so the flipped image stays in positive bounds
+        matrix.postScale(-1f, 1f)
+        matrix.postTranslate(fullBitmap.width.toFloat(), 0f)
+    }
 
-    fun flipVertically() = transformBitmap { matrix -> matrix.postScale(1f, -1f) }
+    fun flipVertically() = transformBitmap { matrix ->
+        matrix.postScale(1f, -1f)
+        matrix.postTranslate(0f, fullBitmap.height.toFloat())
+    }
 
     private fun transformBitmap(transformation: (Matrix) -> Unit) {
-        val bitmap = state.value.bitmap
         val matrix = Matrix().apply(transformation)
-        val newBitmap = Bitmap.createBitmap(
-            bitmap, 0, 0,
-            bitmap.width, bitmap.height,
+        val newFullBitmap = Bitmap.createBitmap(
+            fullBitmap, 0, 0,
+            fullBitmap.width, fullBitmap.height,
             matrix, true
         )
-        reset(newBitmap)
+        // Replace the full-res source; display version will be re-derived in setState
+        fullBitmap = newFullBitmap
+        reset(newFullBitmap)
     }
 
     private fun moveCropRect(dragAmount: Offset) {
@@ -309,7 +323,8 @@ internal class CropStateManager(
             contentScale = contentScale
         )
 
-        val newBitmap = bitmap.scale(scaledSize.width.toInt(), scaledSize.height.toInt())
+        // Display bitmap is a scaled copy used only for rendering
+        val displayBitmap = bitmap.scale(scaledSize.width.toInt(), scaledSize.height.toInt())
 
         val offsetX = (canvasSize.width - scaledSize.width) / 2f
         val offsetY = (canvasSize.height - scaledSize.height) / 2f
@@ -350,12 +365,12 @@ internal class CropStateManager(
         _state.update {
             it.copy(
                 canvasSize = canvasSize,
-                bitmap = newBitmap,
+                bitmap = displayBitmap,
                 imageRect = Rect(
                     Offset(offsetX, offsetY),
                     Size(scaledSize.width, scaledSize.height)
                 ),
-                imageBitmap = newBitmap.asImageBitmap(),
+                imageBitmap = displayBitmap.asImageBitmap(),
                 cropRect = cropRect,
                 handles = GestureUtils.getNewHandleMeasures(cropRect, handleRadiusPx),
                 gridlinesActive = gridLinesVisibility == GridLinesVisibility.ALWAYS,

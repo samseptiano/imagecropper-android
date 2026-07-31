@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Free-form crop icon (unlocked / free aspect ratio) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#000000">
+
+    <!-- Classic free crop: rectangle + 4 corner handles -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M5,5h3v2H7v1H5V5zM16,5h3v3h-2V7h-1V5zM5,16h2v1h1v2H5V16zM17,16h2v3h-3v-2h1V16z" />
+
+    <!-- Main crop frame -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M7,7h10v10H7V7zM9,9v6h6V9H9z" />
+</vector>

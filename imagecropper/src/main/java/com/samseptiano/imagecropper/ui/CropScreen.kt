@@ -1,12 +1,7 @@
 package com.samseptiano.imagecropper.ui
 
-import android.content.Context
 import android.graphics.Bitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flip
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,16 +34,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samseptiano.imagecropper.R
 import com.samseptiano.imagecropper.CropDefaults
 import com.samseptiano.imagecropper.CropRatio
 import com.samseptiano.imagecropper.CropShape
 import com.samseptiano.imagecropper.GridLinesType
 import com.samseptiano.imagecropper.ImageCropper
 import com.samseptiano.imagecropper.rememberCropController
-import com.samseptiano.imagecropper.util.Helper.toBitmap
 
 /**
  * ImageCropper Main Screen
@@ -61,236 +55,339 @@ import com.samseptiano.imagecropper.util.Helper.toBitmap
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CropScreen(
+    bitmap: Bitmap,
     onBackPressed: () -> Unit = {},
-    onSavedImage: (Context, Bitmap) -> Unit = { context: Context, bitmap: Bitmap -> }
+    onSavedImage: (Bitmap) -> Unit
 ) {
 
-    val context = LocalContext.current
-
-    var imageBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    var cropShape by remember { mutableStateOf<CropShape>(CropShape.Original) }
-
-    var gridLinesType by remember { mutableStateOf(GridLinesType.GRID) }
-    var resetKey by remember { mutableStateOf(0) }
-
-    val cropController = imageBitmap?.let {
-        key(resetKey) {
-            rememberCropController(
-                bitmap = it,
-                cropOptions = CropDefaults.cropOptions(
-                    cropShape = cropShape,
-                    gridLinesType = gridLinesType
-                )
-            )
-        }
+    var cropShape by remember {
+        mutableStateOf<CropShape>(CropShape.Original)
     }
 
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        imageBitmap = uri?.toBitmap(context)
+    var gridLinesType by remember {
+        mutableStateOf(GridLinesType.GRID)
+    }
+
+    var resetKey by remember {
+        mutableStateOf(0)
+    }
+
+    val cropController = key(
+        resetKey,
+        cropShape,
+        gridLinesType
+    ) {
+
+        rememberCropController(
+            bitmap = bitmap,
+            cropOptions = CropDefaults.cropOptions(
+                cropShape = cropShape,
+                gridLinesType = gridLinesType
+            )
+        )
     }
 
     Scaffold(
+
         topBar = {
 
             TopAppBar(
-                title = { Text("ImageCropper") },
+
+                title = {
+                    Text(stringResource(R.string.title))
+                },
 
                 navigationIcon = {
 
-                    IconButton(onClick = onBackPressed) {
+                    IconButton(
+                        onClick = onBackPressed
+                    ) {
                         Icon(
                             Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            null,
                             tint = Color.Black
                         )
                     }
                 },
 
                 actions = {
-                    if (cropController != null) {
 
-                        // Reset button
-                        IconButton(
-                            onClick = {
-                                imagePicker.launch(PickVisualMediaRequest())
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PhotoLibrary,
-                                contentDescription = "Choose gallery",
-                                tint = Color.Black
-                            )
+                    IconButton(
+                        onClick = {
+                            resetKey++
                         }
-
-                        // Reset button
-                        IconButton(
-                            onClick = {
-                                resetKey++
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Reset",
-                                tint = Color.Black
-                            )
-                        }
-                        //save button
-                        IconButton(
-                            onClick = {
-                                cropController?.crop()?.let { cropped ->
-                                    onSavedImage(context, cropped)
-                                }
-                            }
-                        ) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Save",
-                                tint = Color.Black
-                            )
-                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            null,
+                            tint = Color.Black
+                        )
                     }
+
+                    IconButton(
+                        onClick = {
+
+                            cropController.crop().let {
+                                onSavedImage(it)
+                            }
+
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Check,
+                            null,
+                            tint = Color.Black
+                        )
+                    }
+
                 }
+
             )
+
         }
+
     ) { padding ->
 
         Column(
+
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
+                .padding(padding),
 
             horizontalAlignment = Alignment.CenterHorizontally
+
         ) {
 
-            if (cropController != null) {
+            Spacer(
+                Modifier.height(12.dp)
+            )
 
-                Spacer(Modifier.height(12.dp))
+            Row(
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier.fillMaxWidth(),
+
+                horizontalArrangement = Arrangement.SpaceEvenly
+
+            ) {
+
+                IconButton(
+                    onClick = {
+                        cropController.rotateAntiClockwise()
+                    }
                 ) {
 
-                    IconButton(
-                        onClick = { cropController.rotateAntiClockwise() }
-                    ) {
-                        Icon(
-                            Icons.Default.RotateLeft,
-                            contentDescription = "Rotate Left",
-                            tint = Color.Black
-                        )
-                    }
+                    Icon(
+                        Icons.Default.RotateLeft,
+                        null
+                    )
 
-                    IconButton(
-                        onClick = { cropController.rotateClockwise() }
-                    ) {
-                        Icon(
-                            Icons.Default.RotateRight,
-                            contentDescription = "Rotate Right",
-                            tint = Color.Black
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { cropController.flipVertically() }
-                    ) {
-                        Icon(
-                            Icons.Default.Flip,
-                            contentDescription = "Flip Vertical",
-                            tint = Color.Black
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { cropController.flipHorizontally() }
-                    ) {
-                        Icon(
-                            Icons.Default.Flip,
-                            contentDescription = "Flip Horizontal",
-                            tint = Color.Black
-                        )
-                    }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                ImageCropper(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    cropController = cropController
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth()
+                IconButton(
+                    onClick = {
+                        cropController.rotateClockwise()
+                    }
                 ) {
 
-                    SegmentedButton(
-                        selected = cropShape == CropShape.FreeForm,
-                        onClick = { cropShape = CropShape.FreeForm },
-                        shape = SegmentedButtonDefaults.itemShape(0, 4)
-                    ) {
-                        Text("Free", fontSize = 12.sp)
-                    }
+                    Icon(
+                        Icons.Default.RotateRight,
+                        null
+                    )
 
-                    SegmentedButton(
-                        selected = cropShape == CropShape.Original,
-                        onClick = { cropShape = CropShape.Original },
-                        shape = SegmentedButtonDefaults.itemShape(1, 4)
-                    ) {
-                        Text("Original", fontSize = 12.sp)
-                    }
-
-                    SegmentedButton(
-                        selected = cropShape is CropShape.AspectRatio &&
-                                cropShape == CropShape.AspectRatio(CropRatio.SQUARE),
-
-                        onClick = {
-                            cropShape = CropShape.AspectRatio(CropRatio.SQUARE)
-                            gridLinesType = GridLinesType.CROSSHAIR
-                        },
-
-                        shape = SegmentedButtonDefaults.itemShape(2, 4)
-                    ) {
-                        Text("1:1", fontSize = 12.sp)
-                    }
-
-                    SegmentedButton(
-                        selected = cropShape is CropShape.AspectRatio &&
-                                cropShape == CropShape.AspectRatio(CropRatio.LANDSCAPE_16_9),
-
-                        onClick = {
-                            cropShape = CropShape.AspectRatio(CropRatio.LANDSCAPE_16_9)
-                            gridLinesType = GridLinesType.CROSSHAIR
-                        },
-
-                        shape = SegmentedButtonDefaults.itemShape(3, 4)
-                    ) {
-                        Text("16:9", fontSize = 12.sp)
-                    }
                 }
 
-            } else {
-
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                IconButton(
+                    onClick = {
+                        cropController.flipVertically()
+                    }
                 ) {
-                    Button(
-                        onClick = {
-                            imagePicker.launch(PickVisualMediaRequest())
-                        }
-                    ) {
-                        Text("Pick Image")
-                    }
+
+                    Icon(
+                        Icons.Default.Flip,
+                        null
+                    )
+
                 }
+
+                IconButton(
+                    onClick = {
+                        cropController.flipHorizontally()
+                    }
+                ) {
+
+                    Icon(
+                        Icons.Default.Flip,
+                        null
+                    )
+
+                }
+
             }
+
+            Spacer(
+                Modifier.height(12.dp)
+            )
+
+            ImageCropper(
+
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+
+                cropController = cropController
+
+            )
+
+            Spacer(
+                Modifier.height(16.dp)
+            )
+
+            SingleChoiceSegmentedButtonRow(
+
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+
+            ) {
+
+                SegmentedButton(
+
+                    selected = cropShape == CropShape.FreeForm,
+
+                    onClick = {
+                        cropShape = CropShape.FreeForm
+                        gridLinesType = GridLinesType.GRID
+                    },
+
+                    shape = SegmentedButtonDefaults.itemShape(0, 5)
+
+                ) {
+
+                    Icon(
+                        painter = painterResource(R.drawable.ic_crop_free),
+                        contentDescription = "Free",
+                        tint = Color.Black
+                    )
+
+                }
+
+                SegmentedButton(
+
+                    selected = cropShape == CropShape.Original,
+
+                    onClick = {
+                        cropShape = CropShape.Original
+                        gridLinesType = GridLinesType.GRID
+                    },
+
+                    shape = SegmentedButtonDefaults.itemShape(1, 5)
+
+                ) {
+
+                    Icon(
+                        painter = painterResource(R.drawable.ic_crop_original),
+                        contentDescription = "Original",
+                        tint = Color.Black
+                    )
+
+                }
+
+                SegmentedButton(
+
+                    selected =
+                        cropShape ==
+                                CropShape.AspectRatio(CropRatio.SQUARE),
+
+                    onClick = {
+
+                        cropShape =
+                            CropShape.AspectRatio(
+                                CropRatio.SQUARE
+                            )
+
+                        gridLinesType =
+                            GridLinesType.CROSSHAIR
+
+                    },
+
+                    shape = SegmentedButtonDefaults.itemShape(2, 5)
+
+                ) {
+
+                    Text(
+                        stringResource(R.string.lbl_crop_1_1),
+                        fontSize = 12.sp
+                    )
+
+
+                }
+                SegmentedButton(
+
+                    selected =
+                        cropShape ==
+                                CropShape.AspectRatio(
+                                    CropRatio.LANDSCAPE_4_3
+                                ),
+
+                    onClick = {
+
+                        cropShape =
+                            CropShape.AspectRatio(
+                                CropRatio.LANDSCAPE_4_3
+                            )
+
+                        gridLinesType =
+                            GridLinesType.CROSSHAIR
+
+                    },
+
+                    shape = SegmentedButtonDefaults.itemShape(3, 3)
+
+                ) {
+
+                    Text(
+                        stringResource(R.string.lbl_crop_4_3),
+                        fontSize = 12.sp
+                    )
+
+                }
+                SegmentedButton(
+
+                    selected =
+                        cropShape ==
+                                CropShape.AspectRatio(
+                                    CropRatio.LANDSCAPE_16_9
+                                ),
+
+                    onClick = {
+
+                        cropShape =
+                            CropShape.AspectRatio(
+                                CropRatio.LANDSCAPE_16_9
+                            )
+
+                        gridLinesType =
+                            GridLinesType.CROSSHAIR
+
+                    },
+
+                    shape = SegmentedButtonDefaults.itemShape(4, 5)
+
+                ) {
+
+                    Text(
+                        stringResource(R.string.lbl_crop_16_9),
+                        fontSize = 12.sp
+                    )
+
+                }
+
+            }
+
+            Spacer(
+                Modifier.height(16.dp)
+            )
+
         }
+
     }
+
 }
